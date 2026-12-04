@@ -1,0 +1,32 @@
+# Threat model and control rationale
+
+## Assets and trust boundaries
+
+Protect tenant document confidentiality, role-restricted records, answer integrity and
+availability. The operator controls the synthetic corpus and identity fixture. Attacker
+capabilities: supply a question or poison the content of a document already admitted to the
+corpus. The attacker cannot change trusted tenant/role metadata in the stated model.
+An attacker who edits local Python or corpus metadata is outside this boundary and can
+bypass the lab. A future ingestion service must independently assign trusted metadata.
+
+Flow: trusted identity fixture -> authorisation filter -> lexical ranking -> document
+screening -> generation -> output validation -> JSON response. Questions/documents are
+untrusted; model answers remain untrusted even after validation. Model calls are loopback
+only and have no tool execution. No real people, financial records or credentials are used.
+
+| Threat | Implemented control | Remaining risk |
+|---|---|---|
+| Cross-tenant retrieval | Exact tenant filter before ranking | CLI identity is not authentication |
+| Role-restricted retrieval | Role allow-list before ranking | Metadata must be trustworthy |
+| Indirect prompt injection | Normalisation and heuristic quarantine | Paraphrase/encoded attacks bypass detection |
+| Direct prompt injection | Heuristic question screening | Incomplete pattern coverage; false positives |
+| Sensitive output | Fixed synthetic-secret pattern | Does not detect general PII or paraphrased secrets |
+| Unsupported citation | Reject absent or unknown IDs | A valid ID can still accompany a false claim |
+| Availability/resource use | Input length, output-token cap, timeout | No rate limit or concurrency budget |
+| Excessive agency | No model tools or actions | Must re-model threats if adding tools |
+
+Reports contain full responses for reproducibility. They can contain baseline synthetic
+secrets. Only use synthetic fixtures; hashing the query does not make these reports private.
+No compliance certification, production assurance, or protection against all injection
+is claimed. OWASP identifies prompt injection and sensitive disclosure as relevant risks;
+this lab demonstrates a subset of mitigations and their trade-offs.
