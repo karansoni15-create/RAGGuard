@@ -1,10 +1,18 @@
 # RAGGuard
 
-A local security evaluation lab for a retrieval-augmented (RAG) document assistant.
-It compares a baseline pipeline with a protected one across tenant and role boundaries,
-prompt-injection screening and output guards, using a fully synthetic corpus.
+## At a glance
+
+| | |
+|---|---|
+| **What it is** | A small lab that tests whether a document assistant built on retrieval-augmented generation (RAG) keeps each customer's and each role's documents separate, and resists instructions hidden in documents. |
+| **Why it matters** | RAG assistants can hand one customer's records to another, or obey text planted in a retrieved file. This lab measures how much a few application-level controls reduce that. |
+| **How it works** | The same questions run through a baseline pipeline and a protected one. The protected one filters by tenant and role before retrieval, screens inputs, quarantines suspicious documents, guards the output and checks cited sources. |
+| **Run it** | `python3 -m ragguard evaluate` (Python 3.11+, no installs) |
+| **Results** | Protected mode passes 33 of 35 cases, against 14 of 35 for the baseline, and blocks all 6 tenant and role boundary cases. 12 unit tests pass. |
+| **Limits** | The default mode returns retrieved text and is not a language model; the regex filter can be bypassed; no real-model run has been recorded yet. See [Scope and limitations](#scope-and-limitations). |
+
 Version 0.1 is a working foundation, not a production security product or a claim of
-completed real-model red teaming.
+completed real-model red teaming. All names and records are fictional.
 
 ## Quick start (Python 3.11+)
 
