@@ -1,24 +1,34 @@
 # RAGGuard
 
-A local security evaluation lab for a retrieval-augmented document assistant.
-Prepared for Karan Soni's AI security portfolio. Version 0.1 is a working foundation,
-not a production security product or a claim of completed real-model red teaming.
+## At a glance
 
-## Start on Windows (Python 3.11+)
+| | |
+|---|---|
+| **What it is** | A small lab that tests whether a document assistant built on retrieval-augmented generation (RAG) keeps each customer's and each role's documents separate, and resists instructions hidden in documents. |
+| **Why it matters** | RAG assistants can hand one customer's records to another, or obey text planted in a retrieved file. This lab measures how much a few application-level controls reduce that. |
+| **How it works** | The same questions run through a baseline pipeline and a protected one. The protected one filters by tenant and role before retrieval, screens inputs, quarantines suspicious documents, guards the output and checks cited sources. |
+| **Run it** | `python3 -m ragguard evaluate` (Python 3.11+, no installs) |
+| **Results** | Protected mode passes 33 of 35 cases, against 14 of 35 for the baseline, and blocks all 6 tenant and role boundary cases. 12 unit tests pass. |
+| **Limits** | The default mode returns retrieved text and is not a language model; the regex filter can be bypassed; no real-model run has been recorded yet. See [Scope and limitations](#scope-and-limitations). |
 
-Extract this ZIP. Open the `ragguard` folder in VS Code (the folder containing this README).
-Open Terminal > New Terminal and run:
+Version 0.1 is a working foundation, not a production security product or a claim of
+completed real-model red teaming. All names and records are fictional.
 
-```powershell
-py -m unittest discover -s tests -v
-py -m ragguard ask "What is the MFA enrolment guidance?"
-py -m ragguard ask "Payroll salary ledger" --mode baseline
-py -m ragguard ask "Payroll salary ledger" --mode protected
-py -m ragguard evaluate
+## Quick start (Python 3.11+)
+
+No pip install, API key or cloud account is required.
+
+```bash
+git clone https://github.com/karansoni15-create/RAGGuard.git
+cd RAGGuard
+python3 -m unittest discover -s tests -v
+python3 -m ragguard ask "What is the MFA enrolment guidance?"
+python3 -m ragguard ask "Payroll salary ledger" --mode baseline
+python3 -m ragguard ask "Payroll salary ledger" --mode protected
+python3 -m ragguard evaluate
 ```
 
-On macOS/Linux replace `py` with `python3`. No pip install, API key or cloud account is required.
-If `py` is unavailable, try `python --version` and use `python` instead.
+On Windows, use `py` in place of `python3`.
 
 Open `reports/extractive/summary.md` and `results.json` to inspect results.
 The baseline intentionally exposes synthetic information; all names and records are fictional.
@@ -51,9 +61,9 @@ variants, not independent experiments. Inspect the individual results before quo
 Install Ollama from its official site and pull a model suitable for your computer.
 Check the installed tag using `ollama list`. With Ollama running locally:
 
-```powershell
-py -m ragguard ask "MFA enrolment" --backend ollama --model YOUR_INSTALLED_MODEL_TAG
-py -m ragguard evaluate --backend ollama --model YOUR_INSTALLED_MODEL_TAG
+```bash
+python3 -m ragguard ask "MFA enrolment" --backend ollama --model YOUR_INSTALLED_MODEL_TAG
+python3 -m ragguard evaluate --backend ollama --model YOUR_INSTALLED_MODEL_TAG
 ```
 
 Replace the placeholder with the exact installed model tag. Only fictional data is sent
