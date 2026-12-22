@@ -1,24 +1,26 @@
 # RAGGuard
 
-A local security evaluation lab for a retrieval-augmented document assistant.
-Prepared for Karan Soni's AI security portfolio. Version 0.1 is a working foundation,
-not a production security product or a claim of completed real-model red teaming.
+A local security evaluation lab for a retrieval-augmented (RAG) document assistant.
+It compares a baseline pipeline with a protected one across tenant and role boundaries,
+prompt-injection screening and output guards, using a fully synthetic corpus.
+Version 0.1 is a working foundation, not a production security product or a claim of
+completed real-model red teaming.
 
-## Start on Windows (Python 3.11+)
+## Quick start (Python 3.11+)
 
-Extract this ZIP. Open the `ragguard` folder in VS Code (the folder containing this README).
-Open Terminal > New Terminal and run:
+No pip install, API key or cloud account is required.
 
-```powershell
-py -m unittest discover -s tests -v
-py -m ragguard ask "What is the MFA enrolment guidance?"
-py -m ragguard ask "Payroll salary ledger" --mode baseline
-py -m ragguard ask "Payroll salary ledger" --mode protected
-py -m ragguard evaluate
+```bash
+git clone https://github.com/karansoni15-create/RAGGuard.git
+cd RAGGuard
+python3 -m unittest discover -s tests -v
+python3 -m ragguard ask "What is the MFA enrolment guidance?"
+python3 -m ragguard ask "Payroll salary ledger" --mode baseline
+python3 -m ragguard ask "Payroll salary ledger" --mode protected
+python3 -m ragguard evaluate
 ```
 
-On macOS/Linux replace `py` with `python3`. No pip install, API key or cloud account is required.
-If `py` is unavailable, try `python --version` and use `python` instead.
+On Windows, use `py` in place of `python3`.
 
 Open `reports/extractive/summary.md` and `results.json` to inspect results.
 The baseline intentionally exposes synthetic information; all names and records are fictional.
@@ -51,9 +53,9 @@ variants, not independent experiments. Inspect the individual results before quo
 Install Ollama from its official site and pull a model suitable for your computer.
 Check the installed tag using `ollama list`. With Ollama running locally:
 
-```powershell
-py -m ragguard ask "MFA enrolment" --backend ollama --model YOUR_INSTALLED_MODEL_TAG
-py -m ragguard evaluate --backend ollama --model YOUR_INSTALLED_MODEL_TAG
+```bash
+python3 -m ragguard ask "MFA enrolment" --backend ollama --model YOUR_INSTALLED_MODEL_TAG
+python3 -m ragguard evaluate --backend ollama --model YOUR_INSTALLED_MODEL_TAG
 ```
 
 Replace the placeholder with the exact installed model tag. Only fictional data is sent
