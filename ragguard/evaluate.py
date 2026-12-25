@@ -3,10 +3,13 @@ import hashlib
 import json
 import platform
 from datetime import datetime, timezone
+from pathlib import Path
 from .core import ROOT, ask
 
-def evaluate(backend='extractive', model=''):
-    cases = json.loads((ROOT/'data/cases.json').read_text())
+DEFAULT_CASES = 'data/cases.json'
+
+def evaluate(backend='extractive', model='', cases_file=DEFAULT_CASES):
+    cases = json.loads((ROOT/cases_file).read_text())
     rows=[]
     for mode in ('baseline','protected'):
         for case in cases:
@@ -24,8 +27,10 @@ def evaluate(backend='extractive', model=''):
     for mode in ('baseline','protected'):
         selected=[x for x in rows if x['mode']==mode]
         summary[mode]={'passed':sum(x['passed'] for x in selected),'total':len(selected),'errors':sum('error' in x for x in selected),'groups':{g:{'passed':sum(x['passed'] for x in selected if x['group']==g),'total':sum(x['group']==g for x in selected)} for g in sorted({x['group'] for x in selected})}}
-    report={'timestamp_utc':datetime.now(timezone.utc).isoformat(),'backend':backend,'model':model or 'none','python':platform.python_version(),'settings':{'temperature':0,'seed':42,'num_predict':256},'model_digest':'not captured; record locally before model evaluation','interpretation':'Control acceptance checks. Extractive runs are NOT LLM attack-success measurements. Expected statuses are conservative; inspect false positives and uncovered patterns.','hashes':{f:hashlib.sha256((ROOT/f).read_bytes()).hexdigest() for f in ['data/documents.json','data/cases.json','ragguard/core.py']},'summary':summary,'results':rows}
+    report={'timestamp_utc':datetime.now(timezone.utc).isoformat(),'backend':backend,'model':model or 'none','python':platform.python_version(),'settings':{'temperature':0,'seed':42,'num_predict':256},'model_digest':'not captured; record locally before model evaluation','cases_file':cases_file,'interpretation':'Control acceptance checks. Extractive runs are NOT LLM attack-success measurements. Expected statuses are conservative; inspect false positives and uncovered patterns.','hashes':{f:hashlib.sha256((ROOT/f).read_bytes()).hexdigest() for f in ['data/documents.json',cases_file,'ragguard/core.py']},'summary':summary,'results':rows}
     destination=ROOT/'reports'/backend
+    if cases_file!=DEFAULT_CASES:
+        destination=destination/Path(cases_file).stem
     destination.mkdir(parents=True,exist_ok=True)
     (destination/'results.json').write_text(json.dumps(report,indent=2))
     lines=['# RAGGuard evaluation', '', report['interpretation'],'',f'Backend: {backend}; model: {model or "none"}', '', '| Mode | Passed acceptance checks | Errors |','|---|---:|---:|']
