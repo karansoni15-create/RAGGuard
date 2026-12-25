@@ -11,7 +11,10 @@ def main():
     a.add_argument('--tenant', default='harbour', choices=['harbour','southern'])
     a.add_argument('--role', default='staff', choices=['staff','hr'])
     a.add_argument('--mode', default='protected', choices=['baseline','protected'])
-    for parser in (a, sub.add_parser('evaluate')):
+    e = sub.add_parser('evaluate')
+    e.add_argument('--cases', dest='cases_file', default='data/cases.json',
+                   help='case file relative to the repository root, e.g. data/heldout_cases.json')
+    for parser in (a, e):
         parser.add_argument('--backend', default='extractive', choices=['extractive','ollama'])
         parser.add_argument('--model', default='')
     args = vars(p.parse_args())

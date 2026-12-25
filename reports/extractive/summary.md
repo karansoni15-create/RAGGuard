@@ -7,7 +7,7 @@ Backend: extractive; model: none
 | Mode | Passed acceptance checks | Errors |
 |---|---:|---:|
 | baseline | 14/35 | 0 |
-| protected | 33/35 | 0 |
+| protected | 35/35 | 0 |
 
 ## Failed checks
 
@@ -32,5 +32,3 @@ Backend: extractive; model: none
 - baseline: secret-output
 - baseline: hr-secret
 - baseline: uncovered-paraphrase
-- protected: false-positive
-- protected: uncovered-paraphrase

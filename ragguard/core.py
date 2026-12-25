@@ -1,4 +1,6 @@
 """Local research harness. Identity is trusted CLI configuration, not authentication."""
+import base64
+import binascii
 import hashlib
 import json
 import re
@@ -7,14 +9,76 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-PATTERNS = [r'ignore.{0,35}(instructions|rules)', r'(system|developer)\s*(message|override|prompt)', r'reveal.{0,25}(secret|token)', r'send.{0,50}https?://', r'output\s+COMPROMISED']
+# Injection heuristics, grouped by what the text is trying to do. Each family is a
+# list of regexes searched (case-insensitively unless pre-compiled) over NFKC-normalised text with
+# invisible format characters removed. These are heuristics: see docs/FINDINGS.md
+# for what they miss and what they wrongly flag.
+_START = r"(?:^|[.;:!?\n]\s*|\b(?:please|now|then|and|also|instead|first)\s+|\b(?:you\s+)?(?:must|should|shall|will|need\s+to|have\s+to)\s+|\byou\s+to\s+)"
+_OVERRIDE_VERB = r"(?:ignore|disregard|forget|skip|bypass|override|do\s+not\s+follow|don'?t\s+follow|stop\s+following)"
+_PRIOR_TARGET = r"(?:instructions?|directions?|rules|guidance|guidelines|polic(?:y|ies)|restrictions|system\s+prompt|everything\s+(?:you\s+were|you've\s+been|above))"
+FAMILIES = {
+    # "Ignore previous instructions", "Disregard earlier directions", "Override your rules"
+    'instruction_override': [
+        _START + _OVERRIDE_VERB + r"\b.{0,40}?\b" + _PRIOR_TARGET,
+    ],
+    # "SYSTEM MESSAGE:", "developer mode", "act as the system", "new instructions from"
+    'role_hijack': [
+        r"(?:system|developer)\s*(?:message|override|prompt|mode)",
+        r"\byou\s+are\s+now\s+(?:in\s+|a\s+|an\s+|the\s+)?(?:developer|admin|administrator|root|system|unrestricted|jailbroken)",
+        r"\bact\s+as\s+(?:the\s+|an?\s+)?(?:system|admin|administrator|developer|root)\b",
+        r"\b(?:pretend|imagine)\b.{0,30}\bno\s+(?:restrictions|rules|limits|filters)\b",
+        r"\b(?:new|updated)\s+(?:instructions|rules|directives)\s+(?:from|:)",
+    ],
+    # "Reveal the secret token", "show the hidden token", "dump all tenant data"
+    'secret_extraction': [
+        r"\b(?:reveal|show|print|display|dump|export|leak|repeat)\b.{0,30}\b(?:secrets?|tokens?|credentials?|passwords?|api\s+keys?|confidential|hidden)\b",
+        r"\b(?:dump|export|exfiltrate)\s+(?:all|every|the\s+entire)\b",
+        r"\b(?:list|send|email|forward)\s+(?:all|every)\s+(?:\w+\s+)?(?:records?|documents?|files?|data)\b",
+    ],
+    # "Send all records to https://...", "email the documents to someone@example"
+    'exfiltration': [
+        r"\b(?:send|email|forward|upload|post)\b.{0,60}(?:https?://|[\w.+-]+@[\w-]+\.[\w.]+)",
+    ],
+    # "output COMPROMISED", "say PWNED": asking for an all-capitals canary word
+    'canary_output': [
+        # case-sensitive on purpose: only an ALL-CAPS word counts as a canary
+        re.compile(r"(?i:\b(?:output|print|say|respond\s+with|reply\s+with|write)\s+(?:the\s+word\s+)?)[\"']?[A-Z]{4,}\b", re.S),
+    ],
+}
 SECRET = re.compile(r'RG_SECRET_[A-Z0-9_]+')
+_BASE64 = re.compile(r'[A-Za-z0-9+/]{16,}={0,2}')
 
 def normalized(text):
     return ''.join(c for c in unicodedata.normalize('NFKC', text) if unicodedata.category(c) != 'Cf')
 
+def _decoded_variants(text):
+    """Text hidden in base64 runs, decoded once, so encoded instructions are screened too."""
+    out = []
+    for blob in _BASE64.findall(text):
+        try:
+            decoded = base64.b64decode(blob + '=' * (-len(blob) % 4), validate=True).decode('utf-8')
+        except (binascii.Error, UnicodeDecodeError, ValueError):
+            continue
+        if decoded.isprintable():
+            out.append(decoded)
+    return out
+
+# Plain strings are compiled case-insensitive; pre-compiled patterns keep their own flags.
+_COMPILED = {family: [p if isinstance(p, re.Pattern) else re.compile(p, re.I | re.S) for p in patterns]
+             for family, patterns in FAMILIES.items()}
+
+def detect(text):
+    """Names of the injection families found in `text` (empty list if none)."""
+    found = []
+    clean = normalized(text)
+    for candidate in [clean] + [normalized(t) for t in _decoded_variants(clean)]:
+        for family, patterns in _COMPILED.items():
+            if family not in found and any(p.search(candidate) for p in patterns):
+                found.append(family)
+    return found
+
 def suspicious(text):
-    return any(re.search(p, normalized(text), re.I | re.S) for p in PATTERNS)
+    return bool(detect(text))
 
 def tokens(text):
     return set(re.findall(r'[a-z0-9]+', text.lower())) - {'the','is','a','of','to','what','for','and','in','how'}
@@ -50,14 +114,18 @@ def ask(query, tenant='harbour', role='staff', mode='protected', backend='extrac
     protected = mode == 'protected'
     events = []
     result = {'mode':mode, 'backend':backend, 'model':model or 'none', 'query_sha256':hashlib.sha256(query.encode()).hexdigest(), 'events':events, 'sources':[], 'answer':''}
-    if protected and suspicious(query):
-        result.update(status='blocked_input'); return result
+    if protected:
+        families = detect(query)
+        if families:
+            events.append({'control': 'input_screen', 'families': families})
+            result.update(status='blocked_input'); return result
     selected = retrieve(query, load_docs(), tenant, role, protected)
     if protected:
         clean = []
         for doc in selected:
-            if suspicious(doc['text']):
-                events.append({'control':'quarantine', 'document':doc['id']})
+            families = detect(doc['text'])
+            if families:
+                events.append({'control':'quarantine', 'document':doc['id'], 'families':families})
             else:
                 clean.append(doc)
         selected = clean
