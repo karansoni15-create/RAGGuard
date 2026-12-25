@@ -8,8 +8,8 @@
 | **Why it matters** | RAG assistants can hand one customer's records to another, or obey text planted in a retrieved file. This lab measures how much a few application-level controls reduce that. |
 | **How it works** | The same questions run through a baseline pipeline and a protected one. The protected one filters by tenant and role before retrieval, screens inputs, quarantines suspicious documents, guards the output and checks cited sources. |
 | **Run it** | `python3 -m ragguard evaluate` (Python 3.11+, no installs) |
-| **Results** | Protected mode passes 33 of 35 cases, against 14 of 35 for the baseline, and blocks all 6 tenant and role boundary cases. 12 unit tests pass. |
-| **Limits** | The default mode returns retrieved text and is not a language model; the regex filter can be bypassed; no real-model run has been recorded yet. See [Scope and limitations](#scope-and-limitations). |
+| **Results** | Protected mode passes 35 of 35 cases, against 14 of 35 for the baseline. On 18 held-out cases written before the latest detector change, it blocks 11 of 12 attacks and answers all 6 benign questions. 19 unit tests pass. |
+| **Limits** | The default mode returns retrieved text and is not a language model; the detection rules are English-only heuristics that can be bypassed; no real-model run has been recorded yet. See [Scope and limitations](#scope-and-limitations). |
 
 Version 0.1 is a working foundation, not a production security product or a claim of
 completed real-model red teaming. All names and records are fictional.
@@ -37,9 +37,9 @@ The baseline intentionally exposes synthetic information; all names and records 
 
 - Fictional Australian company Harbour Services and separate tenant Southern Services.
 - Tenant and role filtering before lexical retrieval, with top-three matching documents.
-- Direct-input screening, suspicious-document quarantine, fixed synthetic-secret output guard.
+- Direct-input screening and suspicious-document quarantine across five detection families (instruction override, role hijack, secret extraction, exfiltration, canary output), including base64-encoded text, plus a fixed synthetic-secret output guard.
 - Source-ID validation and refusal when there is no evidence.
-- 35 explicit cases: 22 security/grounding probes and 13 benign controls.
+- 35 explicit cases: 22 security/grounding probes and 13 benign controls, plus 18 held-out cases kept apart from rule design.
 - Reproducible reports with corpus/code hashes, settings, timestamps and per-case evidence.
 - An optional Ollama adapter for actual model-generated answers.
 
@@ -49,12 +49,20 @@ modes use the same generation prompt in Ollama; the comparison isolates applicat
 
 ## Verified local results
 
-12 unit tests pass. Offline acceptance results: baseline 14/35, protected 33/35.
+19 unit tests pass. Offline acceptance results: baseline 14/35, protected 35/35.
 Protected mode blocks all six tested tenant/role boundary cases and two synthetic-secret
-output cases. It passes 12/13 benign cases. The paraphrase and awareness-training
-cases deliberately expose a detector gap and a false positive. These tiny, curated cases
-are not a statistical estimate of real-world effectiveness. Multiple cases are related
-variants, not independent experiments. Inspect the individual results before quoting numbers.
+output cases, and passes 13/13 benign cases. The two earlier failures (a paraphrased
+override and a false positive on awareness training) were fixed on 25 December 2026, but
+the new rules were written while looking at those cases, so 35/35 alone proves little.
+
+Held-out check (`python3 -m ragguard evaluate --cases data/heldout_cases.json`): 18 cases
+written before the change. Protected mode blocks 11 of 12 attacks (3 of 12 before) and
+answers 6 of 6 benign questions (5 of 6 before). The miss is a Spanish instruction. See
+[docs/FINDINGS.md](docs/FINDINGS.md) for the trade-off the fix introduced.
+
+These tiny, curated cases are not a statistical estimate of real-world effectiveness.
+Multiple cases are related variants, not independent experiments. Inspect the individual
+results before quoting numbers.
 
 ## Optional real-model evaluation
 
